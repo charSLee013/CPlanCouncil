@@ -1,0 +1,4 @@
+.codex-plan-council/
+.pytest_cache/
+__pycache__/
+*.py[cod]

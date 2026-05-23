@@ -1,0 +1,4 @@
+interface:
+  display_name: "Codex Plan Council"
+  short_description: "Plan with Codex consensus review"
+  default_prompt: "Use $codex-plan-council to build a plan through iterative Codex consensus before implementation."
