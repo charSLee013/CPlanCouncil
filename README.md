@@ -59,6 +59,10 @@ Codex review may take several minutes. Treat 5 minutes as the minimum wait befor
 
 The helper stores local session metadata under `.codex-plan-council/`. This directory is ignored by git and should not be committed.
 
+## License
+
+PolyForm Noncommercial License 1.0.0. This project is source-available for non-commercial use only; commercial use requires separate permission.
+
 ## Validation
 
 ```bash
