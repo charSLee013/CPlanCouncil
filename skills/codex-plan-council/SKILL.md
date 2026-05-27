@@ -1,87 +1,107 @@
 ---
 name: codex-plan-council
-description: Use when an agent is building a complex implementation plan, architecture plan, refactor plan, migration plan, or long-horizon task plan and must consult Codex during planning rather than after planning. Triggers when the user asks for Codex to review or battle-test a plan, when multiple skills or project governance rules must be reconciled, when a shared plan file should be iteratively revised, or when Codex resume should preserve planning context across review rounds.
+description: Use when an agent needs Codex to gate planning or execution phases with explicit scope, exact review focus, and repeatable command patterns rather than ad hoc review prompts.
 ---
 
 # Codex Plan Council
 
 ## Overview
 
-Use Codex as a planning partner before the plan is finalized. The primary agent and Codex must work on the same plan file, exchange blockers and revisions, and continue until both sides can state that the plan is specific, minimal, and verifiable.
+Use Codex as a gate, not just as a one-shot reviewer.
 
-This is not a hook and not a one-shot review. It is a planning protocol.
+This protocol covers:
+
+- `Planning Council`: Codex participates while the plan is being formed.
+- `Phase Gate`: Codex reviews each execution phase before release.
+
+The product is a protocol plus exact command patterns. Do not turn this back into a helper-wrapper workflow.
 
 ## Trigger
 
-Use this skill for:
+Use this skill when:
 
-- multi-file implementation plans
-- architecture or migration decisions
-- large refactors
-- plans involving multiple skills, AGENTS.md, CLAUDE.md, Trellis-like task systems, or other governance constraints
-- user requests that say Codex must review, negotiate, battle-test, or reach consensus on a plan
+- a complex plan must be battle-tested before implementation
+- an execution phase must be reviewed before release
+- multiple rules, skills, or repo constraints must be reconciled
+- an agent needs a narrow scoped review instead of a broad worktree review
+- the user explicitly wants Codex to gate, review, or approve a phase
 
-Skip it for small local edits only when Codex would add latency without changing the decision. If skipped, say why.
+Skip only when Codex would clearly add no value and the user accepts skipping. If skipped, say why.
 
-## Council Protocol
+## Gate Outcomes
 
-1. Create or locate the plan file before calling Codex.
-2. Add a `## Council Brief` section to the plan file with task type, objective, recap, active rules, plan contract, and open risks.
-3. Put the active rules Codex must know into the brief: user requirements, relevant skills, AGENTS.md/CLAUDE.md guidance, project governance such as Trellis, plan mode constraints, and permission limits.
-4. Ask Codex to read the plan file, inspect relevant files, write necessary review notes or revisions into the plan file, and reply with `CONSENSUS`, `NEEDS_REVISION`, or `BLOCKED`.
-5. If Codex reports blockers, update the plan file and send the revised plan back to the same Codex session.
-6. Continue the loop until there are no unresolved blockers and both agents agree the plan is concrete, minimal, and verifiable.
-7. If the loop stops making progress, report the disagreement to the user with both positions and the evidence behind them.
+Successful Codex calls must end in exactly one of these labels:
 
-The plan file is the shared artifact. Do not rely on chat memory alone.
+- `CONSENSUS`
+- `NEEDS_REVISION`
+- `BLOCKED`
 
-## Council Brief
+`SKIPPED` is not a Codex reply label. It is recorded by the calling agent only when Codex cannot complete because of timeout, auth, service, network, or command failure.
 
-The plan file must contain this section before calling Codex:
-
-```markdown
-## Council Brief
-
-- Task Type: architecture | refactor | migration | long-horizon | implementation
-- Objective: <what the plan must achieve>
-- Context Recap: <short prior context Codex needs to avoid starting cold>
-- Active Rules / Skills: <skills, AGENTS.md, CLAUDE.md, Trellis-like rules, user hard constraints>
-- Plan File Contract: <whether Codex may edit this file directly and where to write review notes>
-- Open Questions / Risks: <known uncertainty, blockers, or tradeoffs>
-```
-
-Do not pass this context through ad hoc command flags. Put it in the plan so both agents share the same source of truth.
-
-## Codex Resume
-
-Prefer `codex exec resume <session-id> -` after the first review round. Do not use `--last` for automation because it can attach to the wrong task.
-
-Track the Codex planning session in a gitignored local state file. The optional helper uses `.codex-plan-council/state.json`.
+If Codex successfully returns `NEEDS_REVISION` or `BLOCKED`, do not skip that result.
 
 ## Waiting Discipline
 
-Codex review can be slow. Wait at least 5 minutes before treating silence as suspicious, and longer for large plans. Wait for an explicit completion, failure, or blocked signal. Do not start a new Codex session merely because there is no immediate output.
+Codex can be slow. Treat 10 minutes as the minimum expected waiting time before you suspect a stall.
 
-If `codex` is not available on `PATH`, skip the council and say `codex not found; plan council skipped`. Do not claim consensus.
+Timeout is caller-chosen, not protocol-owned. If a caller wraps Codex with a timeout and it fires, record `SKIPPED`; do not pretend the gate passed.
 
-## Optional Helper
+## Planning Council
 
-Use `scripts/plan_council.py` when command construction or session tracking would be error-prone:
+1. Create or locate a plan artifact.
+2. Add or prepare a planning brief with task type, objective, context recap, active rules, plan file contract, and open risks.
+3. Ask Codex to read the plan and relevant repo context before judging it.
+4. Require exactly one reply label: `CONSENSUS`, `NEEDS_REVISION`, or `BLOCKED`.
+5. If context continuity matters and the project/theme is still the same, prefer `codex exec resume <session-id> -`.
+6. If old context is likely to pollute review, start a new session instead.
+
+Recommended first-round command pattern:
 
 ```bash
-python3 skills/codex-plan-council/scripts/plan_council.py /path/to/plan.md
+codex exec --json --dangerously-bypass-approvals-and-sandbox -
 ```
 
-The helper has no model, binary, state-file, or constraint flags. Those choices are not the product. The product is the plan-file protocol.
+Recommended resume command pattern:
+
+```bash
+codex exec resume --json --dangerously-bypass-approvals-and-sandbox <session-id> -
+```
+
+## Phase Gate
+
+Every execution phase must give Codex an explicit hard boundary. A phase doc is weak guidance only. A plan file is useful but optional. The hard boundary is the review payload itself.
+
+Every phase review must explicitly include:
+
+- `Phase Goal`
+- `File Boundary`
+- `Review Focus`
+- `Verification`
+
+Optional context:
+
+- plan file
+- phase notes
+- prior session id
+
+The review payload must explicitly tell Codex to stay within the listed scope and not expand into unrelated dirty changes.
+
+Prefer `codex exec` with a scoped prompt artifact for the main path. Use session resume only when the same project/theme context is still helpful.
+
+## Review Scope Rule
+
+`codex review --uncommitted` is not the recommended main path because it can pull unrelated dirty worktree changes into the review.
+
+Use `codex review --commit <sha>` only when a phase has already been isolated into a single commit and commit scope is the intended boundary.
+
+Do not rely on natural-language vagueness alone when the phase boundary matters. The file list and review focus must be explicit.
 
 ## Completion Standard
 
-The council is complete only when:
+The gate is complete only when one of these is true:
 
-- the plan file contains the agreed implementation plan
-- Codex has no unresolved blockers
-- the primary agent has answered or incorporated Codex's concerns
-- the plan has concrete verification steps
-- the final response states whether consensus was reached and names any remaining risk
+- Codex returned `CONSENSUS`
+- Codex returned `NEEDS_REVISION` or `BLOCKED` and the agent is still working the issue
+- the agent explicitly recorded `SKIPPED` because Codex could not complete for infrastructure reasons
 
-Do not proceed to implementation while `NEEDS_REVISION` or `BLOCKED` remains unresolved.
+Do not describe a phase as approved if the actual outcome was `SKIPPED`.

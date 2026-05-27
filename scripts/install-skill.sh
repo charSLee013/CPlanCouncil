@@ -82,7 +82,7 @@ install_one() {
   rm -rf "$dest"
   cp -R "$src_dir" "$dest"
 
-  if [[ ! -f "${dest}/SKILL.md" ]] || [[ ! -f "${dest}/agents/openai.yaml" ]] || [[ ! -f "${dest}/scripts/plan_council.py" ]]; then
+  if [[ ! -f "${dest}/SKILL.md" ]] || [[ ! -f "${dest}/agents/openai.yaml" ]]; then
     echo "error: install verification failed for ${label} at ${dest}" >&2
     exit 1
   fi
